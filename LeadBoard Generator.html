@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Lean Board Generator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom font and Material styling */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Material-like light background (gray-100) */
+            color: #1f2937; 
+        }
+        
+        /* Base card style for the canvas boxes, reflecting Material elevation */
+        .canvas-box {
+            min-height: 120px;
+            padding: 1rem;
+            border: none;
+            background-color: #ffffff;
+            transition: box-shadow 0.3s ease-in-out;
+            cursor: default;
+            /* subtle Material elevation, removed borders to rely on grid lines */
+            box-shadow: none; 
+        }
+        .canvas-box:hover {
+            box-shadow: none;
+            transform: none; 
+        }
+        
+        /* Primary color for headers */
+        .header-bg-primary {
+            background-color: #1e40af; /* Deep Blue 700 - Primary Material color */
+            color: white;
+            padding: 0.75rem 1rem; /* Consistent padding */
+            font-size: clamp(0.80rem, 1.6vw, 0.95rem); /* allow smaller font on narrow cells */
+            font-weight: 600;
+            border-radius: 0; 
+            /* Ensure consistent header height and alignment across cells */
+            display: flex;
+            align-items: center;
+            line-height: 1.2;
+            min-height: 56px; /* allow up to ~2 lines while aligning rows */
+            white-space: normal; /* allow wrapping */
+            overflow-wrap: anywhere;
+            word-break: keep-all; /* better wrapping for Korean/English mix */
+        }
+        
+        /* Input focus styling */
+        textarea {
+            transition: all 0.2s;
+        }
+        textarea:focus {
+            outline: none;
+            /* Cleaner Material focus ring */
+            box-shadow: 0 0 0 2px #3b82f6; /* Blue 500 */
+            border-color: #3b82f6; 
+        }
+
+        /* Custom scrollbar for textareas */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #9ca3af;
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background-color: #e5e7eb;
+        }
+        
+        /* New: Ensure header and body padding is flush against borders */
+        .canvas-grid-cell {
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <main class="max-w-7xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden">
+        <header class="bg-blue-700 p-4 sm:p-6 text-white text-center">
+            <h1 class="text-2xl sm:text-3xl font-bold">Custom Lean Board Generator</h1>
+            <p class="text-blue-200 mt-1">Fill out the form to generate your business model canvas in real-time.</p>
+        </header>
+
+        <!-- Main Content Grid: Form (left) and Canvas (right) -->
+        <div class="md:grid md:grid-cols-12">
+            
+            <!-- 1. Input Form (Occupies 5/12 columns on desktop) -->
+            <section class="p-4 sm:p-6 md:col-span-5 bg-white border-r border-gray-200">
+                <h2 class="text-xl font-semibold mb-4 text-blue-700">1. Define Your Strategy</h2>
+                <form id="leanForm" class="space-y-4">
+                    <!-- Input fields for all 9 sections -->
+                    
+                    <div class="form-group">
+                        <label for="customerSegment" class="block text-sm font-medium text-gray-700">① Target Customer (대상 고객)</label>
+                        <textarea id="customerSegment" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., Target market, early adopters, demographics..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="earlyAdopters" class="block text-sm font-medium text-gray-700">Early Adopters (최우선 고객)</label>
+                        <textarea id="earlyAdopters" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-16 resize-none text-sm" placeholder="e.g., Who needs this the most right now?"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="problem" class="block text-sm font-medium text-gray-700">② Customer Problem (고객 문제) - Up to 3</label>
+                        <textarea id="problem" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., What are the top 3 pain points?"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="alternatives" class="block text-sm font-medium text-gray-700">Existing Alternatives (문제 대안)</label>
+                        <textarea id="alternatives" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-16 resize-none text-sm" placeholder="e.g., How are they solving the problem today?"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="solution" class="block text-sm font-medium text-gray-700">④ Solution (솔루션) - Up to 3 features</label>
+                        <textarea id="solution" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., 3 key features/methods to solve the problem."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="uvp" class="block text-sm font-medium text-gray-700">③ Unique Value Proposition (고유가치 제안) - One sentence</label>
+                        <textarea id="uvp" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-16 resize-none text-sm" placeholder="e.g., Single, compelling statement of what makes you different."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="highLevelConcept" class="block text-sm font-medium text-gray-700">High-Level Concept (카테고리)</label>
+                        <textarea id="highLevelConcept" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-16 resize-none text-sm" placeholder="e.g., X for Y (e.g., 'Netflix for learning')."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="keyMetrics" class="block text-sm font-medium text-gray-700">⑨ Key Metrics (핵심지표)</label>
+                        <textarea id="keyMetrics" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., Key indicators checked throughout the revenue cycle."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="channels" class="block text-sm font-medium text-gray-700">⑥ Channels (채널) - Customer Reach</label>
+                        <textarea id="channels" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., How will customers discover and receive the product?"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="revenueStream" class="block text-sm font-medium text-gray-700">⑤ Revenue Streams (수익 모델)</label>
+                        <textarea id="revenueStream" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., Pricing structure, revenue generating patterns."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="costStructure" class="block text-sm font-medium text-gray-700">⑦ Break-even Plan (손익분기 계획)</label>
+                        <textarea id="costStructure" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., Break-even point, target date, method."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="financialForecast" class="block text-sm font-medium text-gray-700">⑧ 3-Year Financial Forecast (3년간 손익계획)</label>
+                        <textarea id="financialForecast" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 h-20 resize-none text-sm" placeholder="e.g., Estimated profit/loss for the next 3 years."></textarea>
+                    </div class="form-group">
+
+                </form>
+            </section>
+
+            <!-- 2. Lean Canvas Display (Occupies 7/12 columns on desktop) -->
+            <section class="md:col-span-7 p-4 sm:p-6">
+                <h2 class="text-xl font-semibold mb-4 text-blue-700">2. Your Lean Board Preview</h2>
+                
+                <!-- Main Canvas Container: Switched to a cleaner border for Material aesthetic -->
+                <div class="border border-gray-300 rounded-lg shadow-md overflow-hidden">
+                    
+                    <!-- Title Row -->
+                    <div class="p-3 text-center bg-gray-900 text-white font-bold text-lg">
+                        린 보드 (Lean Board)
+                    </div>
+
+                    <!-- Grid Layout for Canvas (5 columns in the top/middle rows) -->
+                    <!-- Removed divide-x from here to manually control borders on cells for alignment -->
+                    <div class="grid grid-cols-5"> 
+
+                        <!-- Row 1: Problem | Solution | UVP | Revenue | Customer -->
+                        
+                        <!-- Problem (2) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">고객 문제 (Customer Problem) ②</div>
+                            <div id="display-problem" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- Solution (4) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">솔루션 (Solution) ④</div>
+                            <div id="display-solution" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- UVP (3) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">고유가치 제안 (Unique Value Prop) ③</div>
+                            <div id="display-uvp" class="canvas-box text-sm"></div>
+                        </div>
+                        
+                        <!-- Revenue Streams (5) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">수익 모델 (Revenue Stream) ⑤</div>
+                            <div id="display-revenueStream" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- Customer Segment (1) - Last in row, no right border -->
+                        <div class="canvas-grid-cell col-span-1 border-b border-gray-300">
+                            <div class="header-bg-primary">대상 고객 (Target Customer) ①</div>
+                            <div id="display-customerSegment" class="canvas-box text-sm"></div>
+                        </div>
+
+
+                        <!-- Row 2: Alternatives | Key Metrics | Concept | Channels | Early Adopters -->
+
+                        <!-- Alternatives -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary !bg-blue-600">문제 대안 (Alternatives)</div>
+                            <div id="display-alternatives" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- Key Metrics (9) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">핵심지표 (Key Metrics) ⑨</div>
+                            <div id="display-keyMetrics" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- High Level Concept (Category) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary !bg-blue-600">카테고리 (Category)</div>
+                            <div id="display-highLevelConcept" class="canvas-box text-sm"></div>
+                        </div>
+                        
+                        <!-- Channels (6) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-b border-gray-300">
+                            <div class="header-bg-primary">채널 (Channels) ⑥</div>
+                            <div id="display-channels" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- Early Adopters - Last in row, no right border -->
+                        <div class="canvas-grid-cell col-span-1 border-b border-gray-300">
+                            <div class="header-bg-primary !bg-blue-600">최우선 고객 (Early Adopters)</div>
+                            <div id="display-earlyAdopters" class="canvas-box text-sm"></div>
+                        </div>
+
+                        <!-- Row 3: Break-even Plan (7) | 3-Year Forecast (8) -->
+                        <!-- Note: No bottom border needed for these last row cells -->
+
+                        <!-- Break-even Plan (7) -->
+                        <div class="canvas-grid-cell col-span-1 border-r border-gray-300">
+                            <!-- Using a Material secondary color (Teal/Green) for finance sections -->
+                            <div class="header-bg-primary !bg-teal-700">손익분기 계획 (Break-even Plan) ⑦</div>
+                            <div id="display-costStructure" class="canvas-box text-sm !min-h-[160px]"></div>
+                        </div>
+
+                        <!-- 3-Year Financial Forecast (8) - No right border -->
+                        <div class="canvas-grid-cell col-span-4">
+                            <!-- Using a Material secondary color (Teal/Green) for finance sections -->
+                            <div class="header-bg-primary !bg-teal-700">3년간 손익계획 (3-Year Forecast) ⑧</div>
+                            <div id="display-financialForecast" class="canvas-box text-sm !min-h-[160px]"></div>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('leanForm');
+            const headerSelector = '.canvas-grid-cell .header-bg-primary';
+            
+            // Map of input IDs to their corresponding display element IDs
+            const fieldMap = {
+                customerSegment: 'display-customerSegment',
+                earlyAdopters: 'display-earlyAdopters',
+                problem: 'display-problem',
+                alternatives: 'display-alternatives',
+                solution: 'display-solution',
+                uvp: 'display-uvp',
+                highLevelConcept: 'display-highLevelConcept',
+                keyMetrics: 'display-keyMetrics',
+                channels: 'display-channels',
+                revenueStream: 'display-revenueStream',
+                costStructure: 'display-costStructure',
+                financialForecast: 'display-financialForecast',
+            };
+
+            // Equalize header heights per visual row
+            const equalizeCanvasHeaderHeights = () => {
+                const headers = Array.from(document.querySelectorAll(headerSelector));
+                if (headers.length === 0) return;
+
+                // Reset heights before measuring
+                headers.forEach(h => {
+                    h.style.height = 'auto';
+                });
+
+                // Group headers by their visual row (using top position)
+                const rows = [];
+                const rowTolerance = 2; // px tolerance for grouping
+                headers.forEach(header => {
+                    const rect = header.getBoundingClientRect();
+                    const top = Math.round(rect.top);
+                    let row = rows.find(r => Math.abs(r.top - top) <= rowTolerance);
+                    if (!row) {
+                        row = { top, items: [] };
+                        rows.push(row);
+                    }
+                    row.items.push(header);
+                });
+
+                // For each row, set all header heights to the tallest in that row
+                rows.forEach(row => {
+                    let maxHeight = 0;
+                    row.items.forEach(h => {
+                        const hRect = h.getBoundingClientRect();
+                        if (hRect.height > maxHeight) maxHeight = hRect.height;
+                    });
+                    row.items.forEach(h => {
+                        h.style.height = `${Math.ceil(maxHeight)}px`;
+                    });
+                });
+            };
+
+            // Simple debounce for resize handler
+            let resizeTimer;
+            const debounceEqualize = () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(equalizeCanvasHeaderHeights, 120);
+            };
+
+            // Function to update the canvas
+            const updateCanvas = (event) => {
+                const inputId = event.target.id;
+                const displayId = fieldMap[inputId];
+                const value = event.target.value.trim();
+
+                const displayElement = document.getElementById(displayId);
+                
+                if (displayElement) {
+                    // Replace newlines with <br> for better formatting inside the canvas box
+                    displayElement.innerHTML = value.replace(/\n/g, '<br>');
+
+                    // Add a placeholder message if the field is empty
+                    if (!value) {
+                        displayElement.innerHTML = '<span class="text-gray-400 italic">Enter information here...</span>';
+                    }
+                }
+            };
+
+            // Attach the updateCanvas function to all textarea input events
+            form.querySelectorAll('textarea').forEach(textarea => {
+                textarea.addEventListener('input', updateCanvas);
+                
+                // Initialize the canvas with placeholder text on load
+                textarea.dispatchEvent(new Event('input'));
+            });
+
+            // Prevent form submission
+            form.addEventListener('submit', (e) => e.preventDefault());
+
+            // Equalize heights on initial load and after layout changes
+            equalizeCanvasHeaderHeights();
+            window.addEventListener('load', equalizeCanvasHeaderHeights);
+            window.addEventListener('resize', debounceEqualize);
+        });
+    </script>
+</body>
+</html>
